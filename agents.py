@@ -62,7 +62,14 @@ For each one, explain simply why the correct answer is right, using ONLY the NOT
 Mention the source (file, page). Keep each explanation to 2-4 sentences."""
 
 
-def tutor_agent(sb, wrong_items: list[dict]) -> str:
+ROMAN_URDU_RULE = (
+    "\nIMPORTANT: Write your whole answer in simple Roman Urdu (Urdu written in English letters, "
+    "e.g. 'Ye topic asaan hai'), like a friendly teacher explaining to a student. "
+    "Keep technical terms (e.g. Karnaugh map, normalization) in English."
+)
+
+
+def tutor_agent(sb, wrong_items: list[dict], roman_urdu: bool = False) -> str:
     blocks = []
     for item in wrong_items:
         chunks = rag.search_notes(sb, item["question"], k=3)
@@ -70,7 +77,8 @@ def tutor_agent(sb, wrong_items: list[dict]) -> str:
             f"QUESTION: {item['question']}\nSTUDENT ANSWER: {item['chosen']}\n"
             f"CORRECT ANSWER: {item['correct']}\nNOTES:\n{rag.format_chunks(chunks) or 'none found'}"
         )
-    return ask_llm(TUTOR_PROMPT, "\n\n---\n\n".join(blocks))
+    prompt = TUTOR_PROMPT + (ROMAN_URDU_RULE if roman_urdu else "")
+    return ask_llm(prompt, "\n\n---\n\n".join(blocks))
 
 
 # =====================================================================
@@ -225,10 +233,13 @@ Rules:
 Keep replies short and clear. Reply in the student's language (English or Roman Urdu)."""
 
 
-def run_agent(sb, user_id: str, chat_history: list[dict]):
+def run_agent(sb, user_id: str, chat_history: list[dict], roman_urdu: bool = False):
     """chat_history = [{"role": "user"/"assistant", "content": "..."}].
     Returns (final_reply, steps) where steps shows which tools were used."""
-    messages = [{"role": "system", "content": ORCHESTRATOR_PROMPT.format(today=date.today().isoformat())}]
+    system = ORCHESTRATOR_PROMPT.format(today=date.today().isoformat())
+    if roman_urdu:
+        system += ROMAN_URDU_RULE
+    messages = [{"role": "system", "content": system}]
     messages += chat_history[-10:]          # last 10 messages as short-term memory
     steps = []
 

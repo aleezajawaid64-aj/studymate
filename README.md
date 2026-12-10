@@ -17,6 +17,7 @@ StudyMate lets each student upload their own notes in almost any format: PDF (ty
 | **Agentic AI** | A main *Orchestrator* agent with 7 tools (function calling via Groq). It decides which tools to call and chains them to finish multi-step tasks, e.g. "make my study plan" → find weak topics → search notes → plan → save. |
 | **Multi-agent (bonus)** | Orchestrator + **Quiz Maker** agent + **Planner** agent + **Tutor** agent, each with its own role prompt. |
 | **RAG** | Files → text (scanned pages and photos are read with OCR: RapidOCR locally, with a Groq vision model as fallback for hard handwriting) → 800-char chunks (150 overlap) → `bge-small-en-v1.5` embeddings (384-d) → Supabase **pgvector**. Answers, quizzes and plans are generated only from retrieved chunks, with source file and page. Low-similarity chunks are dropped; if nothing is found the agent says so. |
+| **Roman Urdu mode** | One toggle makes the Study Agent and Tutor explain in simple Roman Urdu, the way many Pakistani students understand best. |
 | **SaaS** | Email signup/login (Supabase Auth). Every table has a `user_id` and **Row Level Security**, so each student only sees their own notes, quizzes and plans. Deployed on Streamlit Community Cloud. |
 
 ### Agent tools
@@ -55,7 +56,8 @@ Python · Streamlit · Supabase (Auth, Postgres, pgvector, RLS) · Groq API (`op
 
 ## Project structure
 ```
-app.py          Streamlit UI (pages)
+app.py          Streamlit UI (pages: Home dashboard, Notes, Study Agent, Quiz, Study Plans)
+ui.py           Custom design (CSS theme, hero, cards)
 packages.txt    System libraries needed by OCR on Streamlit Cloud
 agents.py       Orchestrator agent loop, tools, Quiz Maker / Planner / Tutor agents
 rag.py          File reading (all formats + OCR), chunking, embeddings, vector search
@@ -86,6 +88,9 @@ setup.sql       Tables, RLS policies, match_chunks() search function
 1. Push the repo to GitHub (`secrets.toml` is git-ignored).
 2. share.streamlit.io → New app → choose repo, branch, `app.py`.
 3. Advanced settings → Python **3.11** → paste the three secrets → Deploy.
+
+## Note for reviewers
+The free Streamlit Community Cloud plan puts apps to sleep after inactivity. If you see a sleeping screen, click **"Yes, get this app back up!"** and wait about a minute.
 
 ## Limitations / future work
 - OCR is limited to 60 scanned pages per file; very messy handwriting may not be read perfectly.
