@@ -54,8 +54,14 @@ def auth_page():
                         try:
                             db.sign_in(email, password)
                             st.rerun()
-                        except Exception:
-                            st.error("Invalid email or password. Please try again.")
+                        except Exception as e:
+                            msg = str(e).lower()
+                            if "not confirmed" in msg:
+                                st.error("Please confirm your email first (check your inbox).")
+                            elif "rate limit" in msg or "too many" in msg:
+                                st.error("Too many attempts. Please wait a minute and try again.")
+                            else:
+                                st.error("Invalid email or password. Please try again.")
 
             with signup_tab:
                 with st.form("signup", border=False):
@@ -69,10 +75,13 @@ def auth_page():
                             msg = str(e).lower()
                             if "already" in msg or "registered" in msg:
                                 st.error("An account with this email already exists. Please log in.")
+                            elif "rate limit" in msg or "too many" in msg or "429" in msg:
+                                st.error("Too many sign-ups right now. Please wait a minute and try again.")
                             elif "password" in msg:
                                 st.error("Password must be at least 6 characters.")
                             else:
                                 st.error("Could not create the account. Please check your email and try again.")
+                            st.caption(f"Details: {e}")
 
     ui.footer()
 
@@ -238,16 +247,26 @@ def quiz_page(sb, user):
 
     with st.expander("➕ Create a new quiz", expanded=False):
         with st.form("new_quiz", border=False):
-            topic = st.text_input("Topic (from your notes)", placeholder="e.g. Karnaugh map")
+            topic = st.text_input("Topic (leave empty for a quiz on all your notes)",
+                                  placeholder="e.g. a topic from your notes")
             n = st.slider("Number of questions", 3, 10, 5)
-            if st.form_submit_button("✨ Generate quiz", type="primary") and topic:
+            if st.form_submit_button("✨ Generate quiz", type="primary"):
+                topic = topic.strip()
+                search = topic or "main topics, definitions and key concepts"
+                label = topic or "All my notes"
                 with st.spinner("Quiz Maker agent is reading your notes..."):
-                    qs = agents.quiz_maker_agent(sb, topic, n)
+                    try:
+                        qs = agents.quiz_maker_agent(sb, search, n)
+                    except Exception as e:
+                        qs = []
+                        st.error(f"Could not create the quiz right now. Please try again. ({e})")
                 if qs:
-                    db.save_quiz(sb, user["id"], topic, qs)
+                    db.save_quiz(sb, user["id"], label, qs)
                     st.success("Quiz created! 🎉 Choose it below.")
+                elif qs == [] and not db.list_documents(sb, user["id"]):
+                    st.warning("Upload some notes first on the My Notes page.")
                 else:
-                    st.error("No notes found on this topic.")
+                    st.warning("No notes found on this topic. Try another topic or leave it empty.")
 
     # Result of the last submitted quiz
     if "last_result" in st.session_state:
@@ -318,17 +337,20 @@ def plans_page(sb, user):
     with st.expander("➕ Create a new study plan", expanded=True):
         with st.form("new_plan", border=False):
             c1, c2, c3 = st.columns([2, 1.3, 1.5])
-            subject = c1.text_input("Subject / topic (from your notes)", placeholder="e.g. DLD")
+            subject = c1.text_input("Subject / topic (from your notes)", placeholder="e.g. a subject from your notes")
             exam_date = c2.date_input("Exam date", min_value=date.today() + timedelta(days=1))
             hours = c3.slider("Hours per day", 1, 8, 2)
-            if st.form_submit_button("✨ Create plan", type="primary") and subject:
+            submitted = st.form_submit_button("✨ Create plan", type="primary")
+            if submitted and not subject.strip():
+                st.warning("Please enter the subject or topic first.")
+            if submitted and subject.strip():
                 with st.spinner("Planner agent is reading your notes and weak topics..."):
                     result = agents.tool_make_study_plan(sb, user["id"], subject, exam_date.isoformat(), hours)
                 if result.startswith("Plan saved"):
                     st.success("Plan created! 🎉 See it below.")
                 else:
                     st.error(result)
-    st.caption('💡 You can also ask the Study Agent: "My DLD exam is on 2026-12-20, I can study 3 hours a day. Make a plan."')
+    st.caption('💡 You can also ask the Study Agent: "My exam is next Friday, I can study 3 hours a day. Make a plan."')
 
     st.markdown("#### 🗂️ My plans")
     plans = db.list_plans(sb, user["id"])
